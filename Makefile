@@ -29,7 +29,7 @@ ALL_REPOS := $(SUBREPOS)
         worktree-add wt-add worktree-rm wt-rm worktree-list wt-list wt worktree-prune \
         firmware-init firmware-sync firmware-build firmware-build-debug firmware-flash firmware-monitor firmware-clean firmware-distclean \
         cli-build cli-build-all cli-test cli-clean \
-        yocto-build-dev yocto-build-prod yocto-bundle yocto-shell yocto-clean \
+        yocto-build-dev yocto-build-prod yocto-bundle yocto-shell yocto-clean yocto-distclean \
         libpkcs11-build libpkcs11-test libpkcs11-clean \
         integration-test integration-test-hw
 
@@ -81,6 +81,7 @@ help:
 	@echo "  make yocto-bundle        Build signed RAUC A/B update bundle (.raucb)"
 	@echo "  make yocto-shell         Launch interactive Kas shell inside build container"
 	@echo "  make yocto-clean         Clean Yocto build directory"
+	@echo "  make yocto-distclean     Distclean Yocto (clean build, sstate-cache, downloads)"
 	@echo ""
 	@echo "Integration Test Targets:"
 	@echo "  make integration-test    Run automated integration tests using mock PTY"
@@ -242,5 +243,8 @@ yocto-shell:
 yocto-clean:
 	@$(MAKE) -C $(YOCTO_DIR) clean
 
+yocto-distclean:
+	@$(MAKE) -C $(YOCTO_DIR) distclean
+
 clean: firmware-clean cli-clean libpkcs11-clean yocto-clean
-distclean: firmware-distclean cli-clean libpkcs11-clean
+distclean: firmware-distclean cli-clean libpkcs11-clean yocto-distclean

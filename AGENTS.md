@@ -121,4 +121,6 @@ ncs-nrf52840dongle-kms/
 | `make yocto-bundle`    | Builds signed RAUC A/B update bundle (`.raucb`) |
 | `make yocto-shell`     | Launches interactive Kas shell inside build container |
 | `make yocto-clean`     | Cleans Yocto build directory |
+| `make yocto-distclean` | Distcleans Yocto (clean build, sstate-cache, downloads, layers) |
 | `make clean` | Cleans build artifacts |
+| `make distclean` | Distcleans all repositories and artifacts |
