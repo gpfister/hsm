@@ -87,8 +87,13 @@ ncs-nrf52840dongle-kms/
 - **Custom Driver (`nrf52840-hsm-kmod`)**:
   - Automatically recognizes nRF52840 dongles and creates deterministic `/dev/tty.hsm<ble_address><number>`.
   - Production mode: strictly binds and exposes AT crypto channel (`cdc_acm_uart1`), suppressing debug logging ports.
+- **Hardware Real-Time Clock (HW-084 / DS3231)**:
+  - Battery-backed Maxim DS3231SN RTC on primary hardware I2C-1 (Pins 1, 3, 5, 9) via Waveshare USB HAT (B) 40-pin passthrough header.
+  - In-kernel drivers (`CONFIG_RTC_DRV_DS1307=y`, `CONFIG_RTC_HCTOSYS=y`, `CONFIG_I2C_BCM2835=y`) and firmware overlay (`dtoverlay=i2c-rtc,ds3231`).
+  - Kernel-level early boot time synchronization (`CLOCK_REALTIME`) in <50ms without network connectivity.
+  - RTC-aware login prompt (`clock-setup.sh`) supporting Enter-to-keep and transactional setuid `hsm-set-date` / `hwclock` synchronization.
 - **Dedicated Console User Space**:
-  - Mandatory first-login wizard (password change, keyboard layout, locale) and login-time clock prompt.
+  - Mandatory first-login wizard (password change, keyboard layout, locale) and RTC-aware login-time clock prompt.
   - Auto-mount service granting `gphsm` read/write access to external USB storage partitions.
 
 ---
@@ -120,7 +125,7 @@ ncs-nrf52840dongle-kms/
 | `make yocto-build-prod`| Builds production air-gapped OS image (`hsm-image-prod`) via Kas |
 | `make yocto-bundle`    | Builds signed RAUC A/B update bundle (`.raucb`) |
 | `make yocto-shell`     | Launches interactive Kas shell inside build container |
-| `make yocto-clean`     | Cleans Yocto build directory |
-| `make yocto-distclean` | Distcleans Yocto (clean build, sstate-cache, downloads, layers) |
+| `make yocto-clean`     | Cleans Yocto build directory (preserves downloads & sstate) |
+| `make yocto-distclean` | Distcleans Yocto (purges build, sstate, downloads, layers, and container volume) |
 | `make clean` | Cleans build artifacts |
-| `make distclean` | Distcleans all repositories and artifacts |
+| `make distclean` | Cascaded distclean across root, firmware, CLI, PKCS#11, and Yocto |

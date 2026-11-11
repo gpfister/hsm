@@ -10,7 +10,7 @@ Multi-repo workspace coordinating firmware, shared cryptographic libraries, host
 - **Host CLI & Administration ([`hsm-cli/`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Cross-platform Go CLI executable `gphsm` built with Cobra and Charm's Bubble Tea micro-components (`CGO_ENABLED=0` static binary on Linux/Windows, `CGO_ENABLED=1` on macOS). Features resource-oriented command hierarchy (`device`, `key`), dual-mode authentication, Yocto-compliant `pam_pwquality` PIN validation, masked PIN entry, animated DFU progress bars, homogeneous device migration safeguards, and multi-device disambiguation.
 - **PKCS#11 Cryptographic Provider ([`hsm-pkcs11/`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11))**: Cryptoki PKCS#11 v2.40 shared provider library `libgphsm` (`.dylib`, `.so`, `.dll`) for OpenSC, OpenSSL, and OpenSSH with dual-mode authentication and `CKF_PROTECTED_AUTHENTICATION_PATH` support.
 - **Documentation & Knowledge Vault ([`hsm-obsidian/`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Centralized Obsidian documentation vault containing system architecture, ADRs, feature specifications, and session trajectories.
-- **Air-Gapped Appliance Operating System ([`hsm-yocto-offgrid-rpi/`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Yocto 6.1 (Blacksail) air-gapped embedded Linux operating system for Raspberry Pi Zero 2 W / 3 / 4 / 5 with kernel hardening, nftables total drop firewall, dual-slot RAUC A/B updates, and deterministic `/dev/tty.hsm*` driver.
+- **Air-Gapped Appliance Operating System ([`hsm-yocto-offgrid-rpi/`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Yocto 6.1 (Blacksail) air-gapped embedded Linux operating system for Raspberry Pi Zero 2 W / 3 / 4 / 5 with kernel hardening, nftables total-drop firewall, dual-slot RAUC A/B updates, deterministic `/dev/tty.hsm*` driver, battery-backed HW-084 (DS3231) hardware Real-Time Clock on I2C-1 (Pins 1, 3, 5, 9), RTC-aware login time synchronization, and atomic `make yocto-distclean` container volume automation.
 
 ---
 
@@ -36,6 +36,14 @@ Multi-repo workspace coordinating firmware, shared cryptographic libraries, host
 - **Firmware DFU Streaming (`AT+DFU_INFO?`, `AT+DFU_CHUNK`, `AT+DFU_APPLY`)**:
   - Native streaming DFU protocol allowing chunked firmware uploads (256 bytes per chunk) into the secondary MCUboot partition slot with 4-byte flash word boundary alignment, automatic signature validation, and deferred reboot swap.
   - Fully integrated into `gphsm device firmware update --file <path>` with animated Bubble Tea progress bar and headless fallback.
+- **Air-Gapped Appliance & Hardware RTC Time Synchronization**:
+  - Strict physical isolation: WiFi, Bluetooth, and Ethernet controllers disabled at device tree and kernel defconfig levels; `nftables` total-drop firewall drops 100% of ingress and egress traffic.
+  - HW-084 (Maxim DS3231SN) battery-backed Real-Time Clock on primary hardware I2C-1 (Pins 1, 3, 5, 9 via Waveshare USB HAT (B) passthrough) ensures reliable calendar time without NTP for X.509 certificates, RAUC bundle verification, and PKCS#11 tokens.
+  - In-kernel early boot clock recovery via `CONFIG_RTC_DRV_DS1307=y` and `CONFIG_RTC_HCTOSYS=y` sets kernel `CLOCK_REALTIME` before systemd launches (<50ms).
+  - Operator login prompt detects `/dev/rtc0`: displays `[OK] Hardware RTC detected (/dev/rtc0): active and synchronized` and allows `[Enter]` to retain hardware time, with transactional setuid `hsm-set-date` updating both kernel and RTC registers when calibrating.
+- **Hierarchical Clean & Distclean Automation**:
+  - Predictable two-tier clean semantics: `clean` targets purge build outputs while preserving downloaded sources, sstate caches, and layer clones.
+  - Subrepo `make distclean` and root `make distclean` / `make yocto-distclean` perform complete clean-slate purges, including transient BitBake artifacts, downloaded archives, shared state caches, Kas layer checkouts, and Docker/Podman container volumes (`rpi_yocto_hsm_tmp`).
 
 ---
 
@@ -67,6 +75,22 @@ make libpkcs11-build
 
 # Run libgphsm PKCS#11 unit tests
 make libpkcs11-test
+
+# Build development or production air-gapped OS image via Kas
+make yocto-build-dev
+make yocto-build-prod
+
+# Build signed RAUC A/B update bundle
+make yocto-bundle
+
+# Clean Yocto build directory (preserves downloads and sstate cache)
+make yocto-clean
+
+# Distclean Yocto: purges build, caches, layers, and container volume
+make yocto-distclean
+
+# Nuclear workspace distclean across all sub-repos and root
+make distclean
 ```
 
 ### Parallel Development & Git Worktrees
