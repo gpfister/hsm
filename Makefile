@@ -75,7 +75,7 @@ help:
 	@echo "  make libpkcs11-test      Run CTest unit tests for libgphsm PKCS#11 provider"
 	@echo "  make libpkcs11-clean     Clean libgphsm build artifacts"
 	@echo ""
-	@echo "Yocto OS Targets (hsm-yocto-offgrid-rpi):"
+	@echo "Yocto OS Targets (hsm-yocto-offgrid-rpi - piKMS Appliance):"
 	@echo "  make yocto-build-dev     Build development OS image (hsm-image-dev) via Kas"
 	@echo "  make yocto-build-prod    Build air-gapped production OS image (hsm-image-prod) via Kas"
 	@echo "  make yocto-bundle        Build signed RAUC A/B update bundle (.raucb)"

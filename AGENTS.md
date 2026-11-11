@@ -80,8 +80,11 @@ ncs-nrf52840dongle-kms/
 ### 2.5 Air-Gapped Appliance Operating System (`hsm-yocto-offgrid-rpi`)
 - **Framework**: Yocto Project 6.1 (`blacksail`) / Linux 6.12+ (`linux-raspberrypi`).
 - **Target Hardware**: 64-bit Raspberry Pi (`raspberrypi0-2w-64`, `raspberrypi3-64`, `raspberrypi4-64`, `raspberrypi5`) with Waveshare USB HAT (B).
+- **System Identity & Hostname**: Standardized appliance hostname `piKMS` across rootfs image configurations, prompt banners, and network-isolated `/etc/hosts`.
 - **Hardening & Isolation**:
   - Full air-gap: WiFi, Bluetooth, Ethernet, and unused GPIO headers disabled at kernel/DTB level.
+  - Secondary bootloader lockdown: U-Boot network subsystems and commands (`CONFIG_NET`, `CONFIG_CMD_DHCP`, `CONFIG_CMD_PING`) completely stripped via `no-net.cfg`.
+  - Stealth & clean console: VideoCore boot logos and splash disabled (`CONFIG_LOGO`, `logo.nologo`), systemd startup notifications and watchdog chatter suppressed on HDMI console `tty1` (`10-clean-console.conf`, `20-quiet-console.conf`, `loglevel=0`).
   - Total-drop firewall (`nftables` drop 100% inbound, outbound, forward).
   - Read-only rootfs with dual-slot (A/B) RAUC update daemon and x509 cryptographic verification.
 - **Custom Driver (`nrf52840-hsm-kmod`)**:
@@ -93,7 +96,8 @@ ncs-nrf52840dongle-kms/
   - Kernel-level early boot time synchronization (`CLOCK_REALTIME`) in <50ms without network connectivity.
   - RTC-aware login prompt (`clock-setup.sh`) supporting Enter-to-keep and transactional setuid `hsm-set-date` / `hwclock` synchronization.
 - **Dedicated Console User Space**:
-  - Mandatory first-login wizard (password change, keyboard layout, locale) and RTC-aware login-time clock prompt.
+  - Native PAM first-login password enforcement (`pam_pwquality`) via shadow expiration (`sp_lstchg=0`) with streamlined first-login wizard (keyboard layout, locale).
+  - Management CLI installed as `/usr/local/bin/gphsm` with `/usr/local/bin/hsmutil` backward-compatibility symlink, operating under dedicated unprivileged user `hsmutil`.
   - Auto-mount service granting `gphsm` read/write access to external USB storage partitions.
 
 ---
