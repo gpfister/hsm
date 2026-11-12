@@ -102,6 +102,13 @@ ncs-nrf52840dongle-kms/
   - Native PAM first-login password enforcement (`pam_pwquality`) via shadow expiration (`sp_lstchg=0`) with streamlined first-login wizard (keyboard layout, locale).
   - Management CLI installed as `/usr/local/bin/gphsm` without any legacy `hsmutil` symlink, operating under dedicated unprivileged user `hsmutil`.
   - Auto-mount service granting `gphsm` read/write access to external USB storage partitions.
+- **Targeted Authentication Persistence & Volatile Storage**:
+  - Read-only rootfs integrity: Root filesystem remains 100% read-only with ephemeral RAM-only tmpfs overlay on `/etc` (`/run/overlay/etc-upper`), preserving RAUC A/B system partition immutability.
+  - Label-based filesystem mounting: `/etc/fstab` mounts persistent ext4 storage partitions via volume labels (`LABEL=data` on `/data`, `LABEL=homefs` on `/home`), eliminating hardcoded MMC device indices.
+  - Targeted credential persistence: Dedicated directory `/data/etc` (mode `0700`, owner `root:root`) securely stores `shadow`, `passwd`, `group`, and `gshadow` across reboots. On first boot, seeds from rootfs templates; on subsequent boots, restores credentials into the active `/etc` overlay with strict mode and ownership enforcement (`0400 root:shadow`, `0644 root:root`) with corruption fallback.
+  - Real-time synchronization: Systemd path unit `hsm-persist-auth.path` and service unit `hsm-persist-auth.service` monitor `/etc/{shadow,passwd,group,gshadow}` for modifications, atomically staging temporary files, rotating `.bak` backups, and executing filesystem `sync` flushes.
+  - Shutdown & reboot flush hooks: `ExecStop=/usr/local/bin/hsm-sync-auth.sh` guarantees all pending in-memory credential changes are flushed to MMC storage before filesystem unmounting.
+  - Persistent user home: Preserves persistent user home directory when `LABEL=homefs` is mounted on `/home`, bypassing ephemeral tmpfs overlaying on `/home/hsmutil`.
 
 ---
 
