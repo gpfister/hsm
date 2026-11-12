@@ -80,13 +80,16 @@ ncs-nrf52840dongle-kms/
 ### 2.5 Air-Gapped Appliance Operating System (`hsm-yocto-offgrid-rpi`)
 - **Framework**: Yocto Project 6.1 (`blacksail`) / Linux 6.12+ (`linux-raspberrypi`).
 - **Target Hardware**: 64-bit Raspberry Pi (`raspberrypi0-2w-64`, `raspberrypi3-64`, `raspberrypi4-64`, `raspberrypi5`) with Waveshare USB HAT (B).
-- **System Identity & Hostname**: Standardized appliance hostname `piKMS` across rootfs image configurations, prompt banners, and network-isolated `/etc/hosts`.
+- **System Identity & Hostname**: Environment-conditioned appliance hostname: `piKMS` in production (`hsm-image-prod`), `piKMS-dev` in development (`hsm-image-dev`), across rootfs image configurations, prompt banners, and network-isolated `/etc/hosts`.
 - **Hardening & Isolation**:
-  - Full air-gap: WiFi, Bluetooth, Ethernet, and unused GPIO headers disabled at kernel/DTB level.
+  - Full air-gap via kernel network stripping: All IPv4 and IPv6 network protocol stacks (`# CONFIG_INET is not set`, `# CONFIG_IPV6 is not set`) and Netfilter packet filtering (`# CONFIG_NETFILTER is not set`, `# CONFIG_NF_TABLES is not set`) completely eliminated from the Linux kernel. No network protocol families (`PF_INET`, `PF_INET6`) are registered, rendering user-space packet filtering (`nftables`) obsolete and purged from the rootfs.
+  - Local IPC retention: Base networking (`CONFIG_NET=y`) and UNIX domain sockets (`CONFIG_UNIX=y`, `AF_UNIX`) strictly preserved for essential local system IPC (`systemd`, `udev`).
   - Secondary bootloader lockdown: U-Boot network subsystems and commands (`CONFIG_NET`, `CONFIG_CMD_DHCP`, `CONFIG_CMD_PING`) completely stripped via `no-net.cfg`.
   - Stealth & clean console: VideoCore boot logos and splash disabled (`CONFIG_LOGO`, `logo.nologo`), systemd startup notifications and watchdog chatter suppressed on HDMI console `tty1` (`10-clean-console.conf`, `20-quiet-console.conf`, `loglevel=0`).
-  - Total-drop firewall (`nftables` drop 100% inbound, outbound, forward).
   - Read-only rootfs with dual-slot (A/B) RAUC update daemon and x509 cryptographic verification.
+  - Session history deactivation: Production mode (`HSM_DEV_MODE=0`) disables interactive bash command history via `/etc/profile.d/99-hsm-history.sh` (`HISTFILE=/dev/null`, `HISTSIZE=0`, `HISTFILESIZE=0`, `set +o history`) to eliminate forensic key/password leakage; development mode (`HSM_DEV_MODE=1`) retains standard history.
+- **Repository Architecture & Encapsulated Layout**:
+  - Tidy subrepo layout: External Kas layer repositories cloned to `build/repos/<repo-name>`, package downloads cached in `build/downloads/`, and BitBake shared state cached in `build/sstate-cache/`. Subrepo root remains clean and version-controlled.
 - **Custom Driver (`nrf52840-hsm-kmod`)**:
   - Automatically recognizes nRF52840 dongles and creates deterministic `/dev/tty.hsm<ble_address><number>`.
   - Production mode: strictly binds and exposes AT crypto channel (`cdc_acm_uart1`), suppressing debug logging ports.
@@ -97,7 +100,7 @@ ncs-nrf52840dongle-kms/
   - RTC-aware login prompt (`clock-setup.sh`) supporting Enter-to-keep and transactional setuid `hsm-set-date` / `hwclock` synchronization.
 - **Dedicated Console User Space**:
   - Native PAM first-login password enforcement (`pam_pwquality`) via shadow expiration (`sp_lstchg=0`) with streamlined first-login wizard (keyboard layout, locale).
-  - Management CLI installed as `/usr/local/bin/gphsm` with `/usr/local/bin/hsmutil` backward-compatibility symlink, operating under dedicated unprivileged user `hsmutil`.
+  - Management CLI installed as `/usr/local/bin/gphsm` without any legacy `hsmutil` symlink, operating under dedicated unprivileged user `hsmutil`.
   - Auto-mount service granting `gphsm` read/write access to external USB storage partitions.
 
 ---
@@ -129,7 +132,7 @@ ncs-nrf52840dongle-kms/
 | `make yocto-build-prod`| Builds production air-gapped OS image (`hsm-image-prod`) via Kas |
 | `make yocto-bundle`    | Builds signed RAUC A/B update bundle (`.raucb`) |
 | `make yocto-shell`     | Launches interactive Kas shell inside build container |
-| `make yocto-clean`     | Cleans Yocto build directory (preserves downloads & sstate) |
-| `make yocto-distclean` | Distcleans Yocto (purges build, sstate, downloads, layers, and container volume) |
+| `make yocto-clean`     | Cleans Yocto temporary build directory (`build/tmp`) |
+| `make yocto-distclean` | Distcleans Yocto (purges encapsulated `build/` tree and container volume) |
 | `make clean` | Cleans build artifacts |
 | `make distclean` | Cascaded distclean across root, firmware, CLI, PKCS#11, and Yocto |
